@@ -98,21 +98,31 @@ def metrics(jobs, slices):
 
 
 def render_scheduling():
-    st.markdown("### 📅 CPU scheduling simulator")
+    st.markdown("### CPU scheduling simulator")
     st.caption("Each row is a job (a process) that needs the CPU. Edit the table: arrival time, "
                "burst time (CPU time needed) and priority (smaller number = more important).")
-    table = st.data_editor(JOBS_DEFAULT, num_rows="dynamic", hide_index=True, key="cs_table",
-                           width="stretch")
-    c1, c2 = st.columns([3, 1])
-    algos = c1.multiselect("Algorithms", ALGOS, default=ALGOS, key="cs_algos")
-    quantum = c2.number_input("Round Robin quantum", 1, 20, 2, key="cs_q")
-    table = table.dropna().reset_index(drop=True)
-    if table.empty or not algos:
-        st.info("Add at least one job and choose an algorithm.")
+    with st.form("cs_form"):
+        st.markdown("**Step 1: edit the jobs, then press Submit**")
+        table = st.data_editor(JOBS_DEFAULT, num_rows="dynamic", hide_index=True, key="cs_table",
+                               width="stretch")
+        c1, c2 = st.columns([3, 1])
+        algos = c1.multiselect("Algorithms", ALGOS, default=ALGOS)
+        quantum = c2.number_input("Round Robin quantum", 1, 20, 2)
+        if st.form_submit_button("Submit", type="primary"):
+            table = table.dropna().reset_index(drop=True)
+            if table.empty or not algos:
+                st.error("Add at least one job and choose an algorithm.")
+            elif (table["Job"].duplicated().any() or (table["Burst"] < 1).any()
+                  or (table["Arrival"] < 0).any()):
+                st.error("Job names must be different, Burst ≥ 1 and Arrival ≥ 0.")
+            else:
+                st.session_state["cs_res"] = (table, algos, int(quantum))
+    res = st.session_state.get("cs_res")
+    if not res:
+        st.info("Edit the job table if you want, then press **Submit** to see the result.")
         return
-    if table["Job"].duplicated().any() or (table["Burst"] < 1).any() or (table["Arrival"] < 0).any():
-        st.error("Job names must be different, Burst ≥ 1 and Arrival ≥ 0.")
-        return
+    table, algos, quantum = res
+    st.markdown("**Step 2: result**")
     jobs = [{"Job": str(r.Job), "Arrival": int(r.Arrival), "Burst": int(r.Burst),
              "Priority": int(r.Priority), "order": i} for i, r in enumerate(table.itertuples())]
 
@@ -208,7 +218,7 @@ def run_pc(size, producers, consumers, items, p_delay, c_delay):
 
 
 def render_producer_consumer():
-    st.markdown("### 🏭 Producer–consumer with semaphores")
+    st.markdown("### Producer–consumer with semaphores")
     st.caption("Scanner threads (producers) find open ports and put them in a small buffer. "
                "Banner threads (consumers) take them out. Semaphore 'empty' counts free slots, "
                "'full' counts filled slots, and a mutex protects the buffer.")
@@ -220,7 +230,7 @@ def render_producer_consumer():
     items = c4.slider("Items to produce", 10, 200, 60, key="pc_items")
     p_delay = c5.slider("Producer time per item (s)", 0.0, 0.2, 0.02, 0.01, key="pc_pd")
     c_delay = c6.slider("Consumer time per item (s)", 0.0, 0.2, 0.05, 0.01, key="pc_cd")
-    if st.button("▶️ Run", type="primary", key="pc_run"):
+    if st.button("Run", type="primary", key="pc_run"):
         with st.spinner("Producing and consuming..."):
             st.session_state["pc_result"] = (run_pc(size, producers, consumers, items,
                                                     p_delay, c_delay), size)

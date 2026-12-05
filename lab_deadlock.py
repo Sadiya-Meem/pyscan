@@ -93,7 +93,7 @@ class DeadlockSim:
             time.sleep(0.3)
             self._release_all(held)
             with self.guard:
-                self.status[t] = "finished ✅"
+                self.status[t] = "finished"
                 self._note(t, "finished and released everything")
             return
 
@@ -141,7 +141,7 @@ def _abort(victim):
 
 
 def render_deadlock():
-    st.markdown("### 🔒 Deadlock lab: Resource Allocation Graph")
+    st.markdown("### Deadlock lab: Resource Allocation Graph")
     st.caption("Real Python threads lock real resources (the locks PyScan needs to save a scan "
                "and write a report). Choose the order each thread asks for them and watch the graph.")
     c1, c2, c3 = st.columns(3)
@@ -157,7 +157,7 @@ def render_deadlock():
             f"T{i + 1}", res, default=[res[i % n_r], res[(i + 1) % n_r]], key=f"dl_plan_{i}_{n_r}")
 
     b1, b2 = st.columns(2)
-    if b1.button("▶️ Run", type="primary", key="dl_run"):
+    if b1.button("Run", type="primary", key="dl_run"):
         if any(not p for p in plans.values()):
             st.error("Every thread needs at least one resource.")
         else:
@@ -167,7 +167,7 @@ def render_deadlock():
             sim = DeadlockSim(plans, mode, hold=hold)
             st.session_state["dl_sim"] = sim
             sim.start()
-    if b2.button("🔄 Reset", key="dl_reset"):
+    if b2.button("Reset", key="dl_reset"):
         old = st.session_state.pop("dl_sim", None)
         if old:
             old.abort.update(old.plans)
@@ -192,7 +192,7 @@ def render_deadlock():
             st.dataframe(pd.DataFrame({"Thread": list(status), "State": list(status.values())}),
                          hide_index=True, width="stretch")
         if cycle:
-            st.error("🔴 **Deadlock detected!** Circular wait: " + " → ".join(cycle + cycle[:1])
+            st.error("**Deadlock detected!** Circular wait: " + " → ".join(cycle + cycle[:1])
                      + ". Every thread in the cycle waits for a resource another one holds.")
             st.table(pd.DataFrame({
                 "Coffman condition": ["Mutual exclusion", "Hold and wait",
@@ -201,12 +201,12 @@ def render_deadlock():
                          "Each thread holds one lock and waits for another",
                          "A lock cannot be taken away from its owner",
                          " → ".join(cycle + cycle[:1])],
-                "Met?": ["✅"] * 4}))
+                "Met?": ["Yes"] * 4}))
             v1, v2 = st.columns([2, 1])
             victim = v1.selectbox("Recovery: abort one thread (the victim)", cycle, key="dl_victim")
-            v2.button("🛑 Abort victim", on_click=_abort, args=(victim,), key="dl_abort")
+            v2.button("Abort victim", on_click=_abort, args=(victim,), key="dl_abort")
         elif all(s.startswith(("finished", "aborted")) for s in status.values()):
-            st.success("✅ All threads are done. No deadlock is left.")
+            st.success("All threads are done. No deadlock is left.")
         if log:
             st.dataframe(pd.DataFrame(log[::-1]), hide_index=True, width="stretch", height=220)
 
@@ -242,19 +242,29 @@ def safety(avail, alloc, need, names):
 
 
 def render_banker():
-    st.markdown("### 🏦 Banker's algorithm: deadlock avoidance")
+    st.markdown("### Banker's algorithm: deadlock avoidance")
     st.caption("Scan jobs (P0, P1 ...) need threads, sockets and database connections. Before giving "
                "resources, the OS checks that every job can still finish in some order (a safe state).")
-    table = st.data_editor(BANK_DEFAULT, num_rows="dynamic", hide_index=True, key="bk_table",
-                           width="stretch")
-    a1, a2, a3 = st.columns(3)
-    avail = [a1.number_input("Available Threads", 0, 99, 3, key="bk_a0"),
-             a2.number_input("Available Sockets", 0, 99, 3, key="bk_a1"),
-             a3.number_input("Available DB", 0, 99, 2, key="bk_a2")]
-    table = table.dropna().reset_index(drop=True)
-    if table.empty:
-        st.warning("Add at least one process.")
+    with st.form("bk_form"):
+        st.markdown("**Step 1: edit Allocation, Max and Available, then press Submit**")
+        table = st.data_editor(BANK_DEFAULT, num_rows="dynamic", hide_index=True, key="bk_table",
+                               width="stretch")
+        a1, a2, a3 = st.columns(3)
+        avail = [a1.number_input("Available Threads", 0, 99, 3),
+                 a2.number_input("Available Sockets", 0, 99, 3),
+                 a3.number_input("Available DB", 0, 99, 2)]
+        if st.form_submit_button("Submit", type="primary"):
+            table = table.dropna().reset_index(drop=True)
+            if table.empty:
+                st.error("Add at least one process.")
+            else:
+                st.session_state["bk_res"] = (table, avail)
+    res = st.session_state.get("bk_res")
+    if not res:
+        st.info("Press **Submit** to check whether the system is in a safe state.")
         return
+    table, avail = res
+    st.markdown("**Step 2: result**")
     names = [str(n) for n in table["Process"]]
     alloc = table[[f"Alloc {s}" for s in SHORT]].astype(int).values.tolist()
     mx = table[[f"Max {s}" for s in SHORT]].astype(int).values.tolist()
@@ -268,9 +278,9 @@ def render_banker():
 
     ok, seq, steps = safety(avail, alloc, need, names)
     if ok:
-        st.success("✅ **Safe state.** Safe sequence: ⟨ " + ", ".join(seq) + " ⟩")
+        st.success("**Safe state.** Safe sequence: ⟨ " + ", ".join(seq) + " ⟩")
     else:
-        st.error("❌ **Unsafe state.** Only these can finish: " + (", ".join(seq) or "none")
+        st.error("**Unsafe state.** Only these can finish: " + (", ".join(seq) or "none")
                  + ". The rest could end in deadlock.")
     if steps:
         st.dataframe(pd.DataFrame(steps), hide_index=True, width="stretch")
@@ -281,12 +291,12 @@ def render_banker():
     req = [r1.number_input("Threads", 0, 99, 1, key="bk_r0"),
            r2.number_input("Sockets", 0, 99, 0, key="bk_r1"),
            r3.number_input("DB", 0, 99, 2, key="bk_r2")]
-    if st.button("📨 Request resources", key="bk_req"):
+    if st.button("Request resources", key="bk_req"):
         i = names.index(who)
         if any(req[j] > need[i][j] for j in range(3)):
-            st.error(f"❌ Denied: {who} asks for more than it declared it needs {tuple(need[i])}.")
+            st.error(f"Denied: {who} asks for more than it declared it needs {tuple(need[i])}.")
         elif any(req[j] > avail[j] for j in range(3)):
-            st.warning(f"⏳ {who} must wait: only {tuple(avail)} is available right now.")
+            st.warning(f"{who} must wait: only {tuple(avail)} is available right now.")
         else:
             new_avail = [avail[j] - req[j] for j in range(3)]
             new_alloc = [row[:] for row in alloc]
@@ -295,8 +305,8 @@ def render_banker():
             new_need[i] = [need[i][j] - req[j] for j in range(3)]
             ok2, seq2, _ = safety(new_avail, new_alloc, new_need, names)
             if ok2:
-                st.success(f"✅ Granted: after giving {tuple(req)} to {who} the system is still safe. "
+                st.success(f"Granted: after giving {tuple(req)} to {who} the system is still safe. "
                            "Safe sequence: ⟨ " + ", ".join(seq2) + " ⟩")
             else:
-                st.error(f"❌ Denied: giving {tuple(req)} to {who} would make the system unsafe, "
+                st.error(f"Denied: giving {tuple(req)} to {who} would make the system unsafe, "
                          "so the OS makes it wait.")

@@ -13,8 +13,8 @@ from linux_info import get_listening_processes, process_details, _stat
 
 DIAGRAM_STATE = {"R": "Running", "S": "Waiting", "D": "Waiting", "I": "Waiting",
                  "T": "Stopped", "t": "Stopped", "Z": "Zombie", "X": "Terminated"}
-SIGNALS = {"⏸️ Pause (SIGSTOP)": signal.SIGSTOP, "▶️ Resume (SIGCONT)": signal.SIGCONT,
-           "⏹️ Terminate (SIGTERM)": signal.SIGTERM, "💀 Kill (SIGKILL)": signal.SIGKILL}
+SIGNALS = {"Pause (SIGSTOP)": signal.SIGSTOP, "Resume (SIGCONT)": signal.SIGCONT,
+           "Terminate (SIGTERM)": signal.SIGTERM, "Kill (SIGKILL)": signal.SIGKILL}
 
 
 def _state_code(pid):
@@ -106,7 +106,7 @@ def _send(pid, label):
     except PermissionError:
         after, msg = before, "Not allowed: the process belongs to another user."
     st.session_state.setdefault("pc_history", []).insert(0, {
-        "Time": time.strftime("%H:%M:%S"), "PID": pid, "Signal": label.split(" ", 1)[1],
+        "Time": time.strftime("%H:%M:%S"), "PID": pid, "Signal": label,
         "State before": before, "State after": after, "Note": msg or ""})
 
 
@@ -120,12 +120,12 @@ def _reap(pid):
 
 
 def render_process_control():
-    st.markdown("### 🔄 Process control: signals, states, tree")
+    st.markdown("### Process control: signals, states, tree")
     st.caption("Pick a process, send it a Linux signal, and watch its state change in /proc.")
     b1, b2, b3 = st.columns(3)
-    b1.button("➕ Start a test process", on_click=_start, args=("test",), key="pc_new")
-    b2.button("🧟 Make a zombie", on_click=_start, args=("zombie",), key="pc_zombie")
-    b3.button("👶 Make an orphan", on_click=_start, args=("orphan",), key="pc_orphan")
+    b1.button("Start a test process", on_click=_start, args=("test",), key="pc_new")
+    b2.button("Make a zombie", on_click=_start, args=("zombie",), key="pc_zombie")
+    b3.button("Make an orphan", on_click=_start, args=("orphan",), key="pc_orphan")
 
     options = {}
     for pid, (label, _) in _children().items():
@@ -162,17 +162,17 @@ def render_process_control():
                 cols[i].button(label, on_click=_send, args=(pid, label), key=f"pc_sig_{i}",
                                disabled=code is None)
             entry = _children().get(pid)
-            cols[-1].button("🧹 Reap (parent wait)", on_click=_reap, args=(pid,), key="pc_reap",
+            cols[-1].button("Reap (parent wait)", on_click=_reap, args=(pid,), key="pc_reap",
                             disabled=not (code == "Z" and entry and entry[1] is not None))
         if code == "Z":
-            st.info("🧟 Zombie: the process has finished, but its parent (PyScan) has not "
+            st.info("Zombie: the process has finished, but its parent (PyScan) has not "
                     "collected its exit status with wait(). Press Reap to remove it.")
         entry = _children().get(pid)
         if d and entry and entry[1] is None:
-            st.info(f"👶 Orphan: its parent shell has exited, so Linux gave it a new parent, "
+            st.info(f"Orphan: its parent shell has exited, so Linux gave it a new parent, "
                     f"PID {d['Parent PID']} (init or the session manager adopts orphans).")
         if code:
-            with st.expander("🌳 Process tree (parents up to PID 1, and children)"):
+            with st.expander("Process tree (parents up to PID 1, and children)"):
                 st.graphviz_chart(process_tree(pid))
         hist = st.session_state.get("pc_history")
         if hist:
@@ -210,14 +210,14 @@ def count_up(threads, times, use_lock):
 
 
 def render_race():
-    st.markdown("### 🏁 Race condition vs mutex (lock)")
+    st.markdown("### Race condition vs mutex (lock)")
     st.caption("Many threads add 1 to one shared counter, like counting scanned ports. "
                "count = count + 1 is really three steps: read, add, write.")
     c1, c2 = st.columns(2)
     threads = c1.slider("Threads", 2, 50, 10, key="rc_threads")
     times = c2.select_slider("Additions per thread", [100, 500, 1000, 2000, 5000], 1000,
                              key="rc_times")
-    if st.button("▶️ Run both", type="primary", key="rc_run"):
+    if st.button("Run both", type="primary", key="rc_run"):
         with st.spinner("Counting..."):
             bad, t_bad = count_up(threads, times, use_lock=False)
             good, t_good = count_up(threads, times, use_lock=True)

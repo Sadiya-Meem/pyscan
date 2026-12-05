@@ -6,6 +6,7 @@ import signal
 import time
 import pandas as pd
 import streamlit as st
+from streamlit import config as st_config
 from scanner import (validate_input, scan_range, grab_banners,
                      discover_hosts, my_network, ScanTracker, host_is_up)
 from services import COMMON_PORTS, RISK_ICON, get_service, get_risk, security_score
@@ -17,8 +18,9 @@ from tools import render_benchmark_tab, render_monitor_tab
 from vulns import check_banner
 from os_lab import render_os_lab
 
-st.set_page_config(page_title="PyScan", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="PyScan", layout="wide")
 init_db()
+
 
 GRADE_COLOUR = {"A": "#2e9e5b", "B": "#7cb342", "C": "#f2a900", "D": "#ef6c00", "F": "#d32f2f"}
 
@@ -47,7 +49,7 @@ def stop_process(pid, port):
 
 
 # ---------- Sidebar: scan settings ----------
-st.sidebar.title("🛡️ PyScan")
+st.sidebar.title("PyScan")
 st.sidebar.caption("Linux Network Security Auditor. "
                    "For authorised use only: scan your own machine or lab VMs.")
 ip = st.sidebar.text_input("Target IP address", key="target_ip")
@@ -59,14 +61,35 @@ if mode == "Custom range":
     end = st.sidebar.number_input("End port", 1, 65535, 1024)
 threads = st.sidebar.slider("Threads (ports checked at the same time)", 1, 500, 200)
 detect = st.sidebar.checkbox("Detect service versions (banner grabbing)", value=True)
-run = st.sidebar.button("🔍 Start Scan", type="primary", width="stretch")
+run = st.sidebar.button("Start Scan", type="primary", width="stretch")
 if st.session_state.pop("auto_rescan", False):   # set by the 'Fix it' button
     run = True
     time.sleep(0.3)                               # give the stopped process a moment to exit
 
-with st.sidebar.expander("🐧 This Linux system"):
+with st.sidebar.expander("This Linux system"):
     for key, value in system_info().items():
         st.write(f"**{key}:** {value}")
+
+# ---------- Theme: light / dark mode, accent colour and font size ----------
+ACCENTS = {"Red": "#ff4b4b", "Blue": "#1f6feb", "Green": "#2e9e5b",
+           "Purple": "#8250df", "Orange": "#ef6c00"}
+SIZES = {"Normal": 16, "Large": 18, "Extra large": 20}
+with st.sidebar.expander("Theme", expanded=False):
+    now_dark = st_config.get_option("theme.base") == "dark"
+    mode = st.radio("Mode", ["Light", "Dark"], index=1 if now_dark else 0,
+                    horizontal=True, key="theme_mode")
+    now_accent = st_config.get_option("theme.primaryColor")
+    accent = st.selectbox("Accent colour", list(ACCENTS), key="theme_accent",
+                          index=list(ACCENTS.values()).index(now_accent) if now_accent in ACCENTS.values() else 0)
+    now_size = st_config.get_option("theme.baseFontSize")
+    size = st.radio("Font size", list(SIZES), horizontal=True, key="theme_size",
+                    index=list(SIZES.values()).index(now_size) if now_size in SIZES.values() else 1)
+want = {"theme.base": mode.lower(), "theme.primaryColor": ACCENTS[accent],
+        "theme.baseFontSize": SIZES[size]}
+if any(st_config.get_option(k) != v for k, v in want.items()):
+    for k, v in want.items():
+        st_config.set_option(k, v)
+    st.rerun()
 
 st.title("PyScan: Linux Network Security Auditor")
 
@@ -87,7 +110,7 @@ if run:
     else:
         bar = st.progress(0.0, text=f"Scanning {len(ports):,} ports with {threads} threads...")
         live_title = st.empty()
-        live_title.markdown("##### ⚙️ Live thread monitor")
+        live_title.markdown("##### Live thread monitor")
         live_note = st.empty()
         live_box = st.empty()
         tracker = ScanTracker()
@@ -141,8 +164,8 @@ if run:
         }
 
 tab_scan, tab_os, tab_bench, tab_mon, tab_net, tab_proc, tab_history, tab_lab = st.tabs(
-    ["📊 Scan Result", "⚙️ Threads & Processes", "📈 Thread Benchmark", "🔔 Live Monitor",
-     "🌐 Network Discovery", "🐧 Linux Processes", "🕘 Scan History", "🧪 OS Lab"])
+    ["Scan Result", "Threads & Processes", "Thread Benchmark", "Live Monitor",
+     "Network Discovery", "Linux Processes", "Scan History", "OS Lab"])
 
 # ---------- Tab 1: latest result ----------
 with tab_scan:
@@ -191,27 +214,27 @@ with tab_scan:
                     "Scan again later to see what changed.")
         elif result["new"] or result["closed"]:
             if result["new"]:
-                st.warning("🆕 **New open ports since the last scan:** "
+                st.warning("**New open ports since the last scan:** "
                            + ", ".join(f"{p} ({get_service(p)})" for p in result["new"]))
             if result["closed"]:
-                st.info("✅ **Closed since the last scan:** "
+                st.info("**Closed since the last scan:** "
                         + ", ".join(f"{p} ({get_service(p)})" for p in result["closed"]))
         else:
             st.caption("No change since the last scan of this target.")
 
         if not result["answered"]:
-            st.warning("⚠️ **This host did not answer at all.** It may be switched off, the "
+            st.warning("**This host did not answer at all.** It may be switched off, the "
                        "address may be wrong, or a firewall may be silently blocking everything. "
                        "No security grade is given, because we could not test it.")
         elif not rows:
             st.success("No open ports found. The host is on, and every scanned port is closed.")
         else:
             if high:
-                st.error(f"⚠️ {high} high-risk port(s) are open. Read the advice in the table.")
+                st.error(f"{high} high-risk port(s) are open. Read the advice in the table.")
             else:
                 st.success("No high-risk ports are open.")
             if issue_count:
-                st.warning(f"🔎 Known problems found in {issue_count} service version(s). "
+                st.warning(f"Known problems found in {issue_count} service version(s). "
                            "See the 'Known issues' column.")
 
             left, right = st.columns([2.4, 1])
@@ -236,14 +259,14 @@ with tab_scan:
                        if local and procs.get(p, {}).get("pid")
                        and procs[p]["pid"] != os.getpid() and get_risk(p)[0] != "Low"]
             if fixable:
-                st.markdown("#### 🛠️ Fix it")
+                st.markdown("#### Fix it")
                 st.caption("Stop the program that keeps a risky port open. PyScan sends it "
                            "the SIGTERM signal (Linux's polite 'please stop'), then scans again.")
                 for p, info in fixable:
                     col_a, col_b = st.columns([4, 1])
                     col_a.write(f"**{p}** · {get_service(p)} · {RISK_ICON[get_risk(p)[0]]} · "
                                 f"{info['process']} (PID {info['pid']})")
-                    col_b.button("🛑 Stop process", key=f"kill_{p}_{info['pid']}",
+                    col_b.button("Stop process", key=f"kill_{p}_{info['pid']}",
                                  on_click=stop_process, args=(info["pid"], p))
                 with st.expander("Or block the ports with the Linux firewall (needs sudo)"):
                     st.code("\n".join(f"sudo iptables -A INPUT -p tcp --dport {p} -j DROP"
@@ -253,11 +276,11 @@ with tab_scan:
                                          for p, _ in fixable), language="bash")
 
             d1, d2 = st.columns(2)
-            d1.download_button("⬇️ Download result (CSV)",
+            d1.download_button("Download result (CSV)",
                                table.to_csv(index=False).encode(),
                                file_name=f"pyscan_{result['ip']}.csv", mime="text/csv",
                                width="stretch")
-            d2.download_button("📄 Download security report (HTML)",
+            d2.download_button("Download security report (HTML)",
                                make_report(result, rows, system_info()).encode(),
                                file_name=f"pyscan_report_{result['ip']}.html",
                                mime="text/html", width="stretch")
@@ -280,7 +303,7 @@ with tab_net:
     st.markdown(f"Find which computers are switched on in a network. "
                 f"This machine is **{my_ip}**. Only scan networks you own or your lab network.")
     network = st.text_input("Network to search (CIDR)", my_net)
-    if st.button("🌐 Discover hosts"):
+    if st.button("Discover hosts"):
         try:
             size = sum(1 for _ in __import__("ipaddress").ip_network(network, strict=False).hosts())
         except ValueError:
@@ -304,7 +327,7 @@ with tab_net:
         for h in hosts:
             col_a, col_b = st.columns([3, 1])
             tag = " (this machine)" if h == my_ip else ""
-            col_a.write(f"🖥️ **{h}**{tag}")
+            col_a.write(f"**{h}**{tag}")
             col_b.button("Scan this host", key=f"use_{h}", on_click=use_as_target, args=(h,))
         if hosts:
             st.caption("'Scan this host' puts the IP in the sidebar. Then press Start Scan.")
@@ -325,7 +348,7 @@ with tab_proc:
         st.dataframe(pd.DataFrame(prows), hide_index=True, width="stretch")
         st.caption("Tip: processes of other users show as hidden. "
                    "Run PyScan with sudo to see all of them.")
-    st.button("🔄 Refresh")
+    st.button("Refresh")
 
 # ---------- Tab 7: history from the database ----------
 with tab_history:
@@ -340,7 +363,7 @@ with tab_history:
         st.dataframe(hist, hide_index=True, width="stretch")
         st.markdown("#### Security score over time")
         st.line_chart(hist[::-1].reset_index(drop=True)["Score"], color="#2563a8")
-        if st.button("🗑️ Clear history"):
+        if st.button("Clear history"):
             clear_history()
             st.rerun()
 

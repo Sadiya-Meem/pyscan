@@ -8,8 +8,8 @@ import pandas as pd
 import streamlit as st
 from linux_info import get_listening_processes, process_details, thread_states
 
-STATUS_ICON = {"running": "▶️ running", "waiting": "⏳ waiting for next port",
-               "finished": "✅ finished"}
+STATUS_ICON = {"running": "running", "waiting": "waiting for next port",
+               "finished": "finished"}
 
 
 def _order(name):
@@ -34,7 +34,7 @@ def live_table(tracker, os_threads):
 
 
 def render_os_tab(view):
-    """The '⚙️ Threads & Processes' tab."""
+    """The 'Threads & Processes' tab."""
     st.markdown("### How the threads worked in the last scan")
     if not view or not view["events"]:
         st.info("Run a scan first. Every worker thread's work will be shown here.")
@@ -56,7 +56,7 @@ def render_os_tab(view):
             "Port": first["port"], "Started (ms)": first["start_ms"].round(2),
             "Finished (ms)": first["end_ms"].round(2),
             "Took (ms)": (first["end_ms"] - first["start_ms"]).round(2),
-            "Result": first["open"].map({True: "🟢 open", False: "closed"}),
+            "Result": first["open"].map({True: "open", False: "closed"}),
         }), hide_index=True, width="stretch")
 
         # 2. Summary per thread
@@ -118,4 +118,4 @@ def render_os_tab(view):
 
     st.markdown(f"#### Threads inside PyScan right now (PID {me})")
     st.dataframe(pd.DataFrame(thread_states(me)), hide_index=True, width="stretch")
-    st.button("🔄 Refresh processes", key="refresh_os")
+    st.button("Refresh processes", key="refresh_os")

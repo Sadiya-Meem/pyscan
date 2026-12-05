@@ -38,7 +38,7 @@ def render_benchmark_tab():
                             default=[1, 5, 10, 50, 100, 200], key="bm_counts")
     st.caption("The waiting test takes about a minute, because 1 thread alone needs 100 × 0.5 s.")
 
-    if st.button("▶️ Run benchmark", key="bm_run"):
+    if st.button("Run benchmark", key="bm_run"):
         error = validate_input(ip, int(start), int(end))
         if error:
             st.error(error)
@@ -100,14 +100,14 @@ def render_monitor_tab():
                "port, an alert pops up on the Kali desktop.")
     on = st.session_state.get("mon_on", False)
     c1, c2 = st.columns(2)
-    if not on and c1.button("▶️ Start monitoring", type="primary", key="mon_start"):
+    if not on and c1.button("Start monitoring", type="primary", key="mon_start"):
         st.session_state["mon_on"] = True
         st.session_state["mon_prev"] = get_listening_processes()
         st.session_state["mon_events"] = [{"Time": time.strftime("%H:%M:%S"),
-                                           "Event": "▶️ started", "Port": "", "Service": "",
+                                           "Event": "started", "Port": "", "Service": "",
                                            "Risk": "", "Process": ""}]
         st.rerun()
-    if on and c1.button("⏹️ Stop monitoring", key="mon_stop"):
+    if on and c1.button("Stop monitoring", key="mon_stop"):
         st.session_state["mon_on"] = False
         st.rerun()
     desktop = c2.checkbox("Desktop notification", value=True, key="mon_notify")
@@ -121,20 +121,20 @@ def render_monitor_tab():
             events = st.session_state["mon_events"]
             for port in sorted(set(cur) - set(prev)):
                 risk = get_risk(port)[0]
-                events.insert(0, {"Time": now, "Event": "🆕 opened", "Port": port,
+                events.insert(0, {"Time": now, "Event": "opened", "Port": port,
                                   "Service": get_service(port), "Risk": risk,
                                   "Process": _who(cur[port])})
                 if desktop:
                     _notify(f"PyScan: port {port} opened",
                             f"{get_service(port)} ({risk} risk) by {_who(cur[port])}")
             for port in sorted(set(prev) - set(cur)):
-                events.insert(0, {"Time": now, "Event": "✅ closed", "Port": port,
+                events.insert(0, {"Time": now, "Event": "closed", "Port": port,
                                   "Service": get_service(port), "Risk": get_risk(port)[0],
                                   "Process": _who(prev[port])})
                 if desktop:
                     _notify(f"PyScan: port {port} closed", f"{get_service(port)} stopped")
             st.session_state["mon_prev"] = cur
-            st.info(f"🟢 Monitoring · {len(cur)} listening port(s) right now · last check {now}")
+            st.info(f"Monitoring · {len(cur)} listening port(s) right now · last check {now}")
         else:
             st.caption("Monitoring is off.")
         if st.session_state.get("mon_events"):

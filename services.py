@@ -28,7 +28,7 @@ PORT_INFO = {
 # Used by the quick scan.
 COMMON_PORTS = PORT_INFO
 
-RISK_ICON = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "🟢 Low"}
+RISK_ICON = {"High": "High", "Medium": "Medium", "Low": "Low"}
 RISK_PENALTY = {"High": 25, "Medium": 10, "Low": 2}
 
 
