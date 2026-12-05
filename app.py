@@ -76,7 +76,7 @@ ACCENTS = {"Red": "#ff4b4b", "Blue": "#1f6feb", "Green": "#2e9e5b",
 SIZES = {"Normal": 16, "Large": 18, "Extra large": 20}
 with st.sidebar.expander("Theme", expanded=False):
     now_dark = st_config.get_option("theme.base") == "dark"
-    mode = st.radio("Mode", ["Light", "Dark"], index=1 if now_dark else 0,
+    theme_mode = st.radio("Mode", ["Light", "Dark"], index=1 if now_dark else 0,
                     horizontal=True, key="theme_mode")
     now_accent = st_config.get_option("theme.primaryColor")
     accent = st.selectbox("Accent colour", list(ACCENTS), key="theme_accent",
@@ -84,7 +84,7 @@ with st.sidebar.expander("Theme", expanded=False):
     now_size = st_config.get_option("theme.baseFontSize")
     size = st.radio("Font size", list(SIZES), horizontal=True, key="theme_size",
                     index=list(SIZES.values()).index(now_size) if now_size in SIZES.values() else 1)
-want = {"theme.base": mode.lower(), "theme.primaryColor": ACCENTS[accent],
+want = {"theme.base": theme_mode.lower(), "theme.primaryColor": ACCENTS[accent],
         "theme.baseFontSize": SIZES[size]}
 if any(st_config.get_option(k) != v for k, v in want.items()):
     for k, v in want.items():
